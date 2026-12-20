@@ -2,13 +2,13 @@
 
 [English](SPEC.md)
 
-PBC（PBCode，中文叫卦码）是一卦的**永久、唯一、自描述的编号**。拿到卦码，任何时候、任何程序都能把同一卦原样排出来。
+PBC（PBCode，卦码）用一行文本保存排盘参数。兼容应用可以还原这些参数，再按各自的规则排盘。
 
 ```text
 PB100-0G208-5VV2D-BC8D0-C1G62-0510Q-D68
 ```
 
-上面这一行就是一卦：梅花易数，2026 年 12 月 10 日 14:03:27（东八区）起卦，报数 3、8、5。把它粘贴进 [PBlossom](https://wjsgzz.github.io/PBlossom/) 的往昔，或者打开 `https://wjsgzz.github.io/PBlossom/?pbc=PB1000G2085VV2DBC8D0C1G620510QD68`，就会排出同一卦。
+[在 PBlossom 中打开示例](https://pblossom.art/?pbc=PB1000G2085VV2DBC8D0C1G620510QD68)。这条卦码记录的是梅花易数，起卦时间为 2026 年 12 月 10 日 14:03:27（UTC+8），报数为 3、8、5。
 
 - 状态：**格式版本 1，已冻结**。已经发出去的卦码，以后的任何版本都按原意解码。
 - 参考实现：[`index.js`](index.js)，单文件、无依赖、MIT 许可，也是 PBlossom 实际在用的代码。
@@ -167,7 +167,7 @@ PB100-0G208-5VV2D-BC8D0-C1G62-0510Q-D68
 ### 7.1 网页链接
 
 ```text
-https://wjsgzz.github.io/PBlossom/?pbc=<规范形式的卦码>
+https://pblossom.art/?pbc=<规范形式的卦码>
 ```
 
 打开后和“从剪贴板导入”一样：排出同一卦，并存进本机的往昔。PBlossom 导出图上的二维码用的参数名是 `qr`（`?qr=<卦码>`），作用相同，只是方便统计扫码来源。

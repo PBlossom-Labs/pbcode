@@ -2,13 +2,13 @@
 
 [中文](SPEC.zh.md)
 
-A PBC (PBCode, 卦码 in Chinese) is a **permanent, unique, self-describing identifier for a divination cast**. Given the code, any program at any time can lay out exactly the same chart.
+PBC (PBCode, 卦码) encodes the inputs for a divination cast in a single line of text. Compatible apps recover the same inputs and apply their own rules to calculate the chart.
 
 ```text
 PB100-0G208-5VV2D-BC8D0-C1G62-0510Q-D68
 ```
 
-That line is one cast: Meihua Yishu (梅花易数, Plum Blossom numerology), cast on 10 December 2026 at 14:03:27, UTC+8, with the numbers 3, 8, 5. Open `https://wjsgzz.github.io/PBlossom/?pbc=PB1000G2085VV2DBC8D0C1G620510QD68` and PBlossom lays it out.
+[Open this example in PBlossom](https://pblossom.art/?pbc=PB1000G2085VV2DBC8D0C1G620510QD68). It records a Meihua Yishu cast with the numbers 3, 8 and 5 at 14:03:27 on 10 December 2026 (UTC+8).
 
 - **Status:** format version 1, frozen. Every code already issued will decode to the same meaning in all future versions.
 - **Reference implementation:** [`index.js`](index.js) — one file, no dependencies, MIT. It is the code PBlossom itself runs.
@@ -164,7 +164,7 @@ Why bech32m and not CRC-16: people mistype characters, not bits. bech32m guarant
 ### 7.1 Web link
 
 ```text
-https://wjsgzz.github.io/PBlossom/?pbc=<canonical code>
+https://pblossom.art/?pbc=<canonical code>
 ```
 
 Opening it lays out the cast and saves it to the visitor's local history. QR codes on PBlossom's exported images use `?qr=<code>` instead; it does the same and only marks the visit as a scan.

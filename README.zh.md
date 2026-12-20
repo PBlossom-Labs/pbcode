@@ -1,30 +1,14 @@
 # pbcode
 
-[English](README.md) · [规范](SPEC.zh.md) · [Specification](SPEC.md)
+[English](README.md) · [格式规范](SPEC.zh.md) · [Python](python/README.md)
 
-**一行字就是一卦。** 发在聊天里、记在笔记里、印成二维码都行，任何支持 PBC 的程序都能把同一卦原样排出来。
+PBC 是一种开放的卦码格式。它把排盘参数编码成一行文本，方便在不同应用间分享、归档和复算。支持梅花易数、小六壬和大六壬。
 
-```text
-PB100-0G208-5VV2D-BC8D0-C1G62-0510Q-D68
-```
-
-这是一卦梅花易数：2026 年 12 月 10 日 14:03:27（东八区），报数 3、8、5。[在 PBlossom 里打开 →](https://wjsgzz.github.io/PBlossom/?pbc=PB1000G2085VV2DBC8D0C1G620510QD68)
-
-排盘软件一般各存各的格式，卦要换个地方，往往只能截图。PBC 给“卦本身”定了一个公开格式，卦就能在不同软件、AI 工具和人之间传来传去。
-
-## 好在哪里
-
-- **准**：码里存的是起卦参数（占法、钟面时间、时区偏移、报数、经度、手动改动），不是排好的盘。盘每次现算，码永远不会过时。
-- **一卦一码**：同样的输入永远编出同一个码，可以当记录的编号，用来查重。
-- **抄错能发现**：Crockford Base32 加 bech32m 校验，89 个字符以内的码，4 个以内的字符抄错一定查得出，还会指出大概错在第几位，但不替你瞎猜。
-- **经得起时间**：编号只增不改，不认识的附注跳过，不认识的关键信息直接停下。今天发出的码，以后永远按原意解读。
-- **小**：一个文件，不依赖任何库，不到 600 行。
-
-目前支持梅花易数、小六壬、大六壬。可选附注：问事、最多 3 个标签、反馈。
-
-很多卦可以存成一个**卦例集**：纯文本，每行一条卦码，`#` 开头写说明（[规范 §13](SPEC.zh.md#13-卦例集)）。卦例库就能分享、合并、批量研究。
+[在 PBlossom 中打开示例](https://pblossom.art/?pbc=PB1000G2085VV2DBC8D0C1G620510QD68) · 梅花易数，2026 年 12 月 10 日 14:03:27（UTC+8），报数 3、8、5。
 
 ## 快速开始
+
+使用 Node.js 12 或更高版本。时间按当地钟表时间填写，默认时区偏移为 UTC+8。
 
 ```bash
 npm install @wjsgzz/pbcode
@@ -35,37 +19,27 @@ const pbc = require('@wjsgzz/pbcode')
 
 const code = pbc.encode({
   method: 'meihua',
-  time: { y: 2026, mo: 12, d: 10, h: 14, mi: 3, s: 27 }, // 钟面时间
+  time: { y: 2026, mo: 12, d: 10, h: 14, mi: 3, s: 27 },
   numbers: [3, 8, 5],
 })
-pbc.format(code) // 'PB100-0G208-5VV2D-BC8D0-C1G62-0510Q-D68'
-
-pbc.decode('pb100-0g208-5vv2d-bc8d0-c1g62-0510q-d68').cast
-// { method: 'meihua', time: { y: 2026, mo: 12, d: 10, h: 14, mi: 3, s: 27 }, numbers: [3, 8, 5] }
+console.log(pbc.format(code)) // PB100-0G208-5VV2D-BC8D0-C1G62-0510Q-D68
+console.log(pbc.decode(code).cast.numbers) // [3, 8, 5]
 ```
 
-不用 npm 的话，直接复制 [`index.js`](index.js)。它是普通的 CommonJS 文件，类型定义在 [`index.d.ts`](index.d.ts)。
+也可以直接复制 [CommonJS 模块](index.js) 和 [TypeScript 类型声明](index.d.ts)，无需安装运行时依赖。
 
-## 用别的语言实现
+## 分享与归档
 
-照着 [SPEC.zh.md](SPEC.zh.md) 写，再跑一遍 [`test/`](test/) 里的 JSON 样例：10 条固定样例、18 条必须拒收、1 条必须跳过。全部通过，就是一个合格的 PBC 实现。
+- **分享与去重**　用 `pbc.identityOf(code)` 生成只含排盘参数的标识码。问事、标签和反馈不同的记录仍可按标识码查重。
+- **个人备份**　完整码可包含问事、最多三个标签和反馈。编码可逆，分享前请移除私人附注。
+- **批量保存**　[卦例集](SPEC.zh.md#13-卦例集)是纯文本文件，每行一条卦码，注释行以 `#` 开头。
 
-Python 版在 [`python/`](python/) 目录：同一套样例全部通过，并和 JavaScript 版逐个比对过几千个随机卦和抄错的卦码，结果一致。
-
-## 谁在用
-
-- [PBlossom](https://github.com/WJSGZZ/PBlossom)：网页版梅花易数和六壬排盘。复制 PBC、分享链接、导出图上的二维码都是 PBC。
-
-你的程序也能读写 PBC 的话，提个 issue，我们把它加进这个列表。新占法（六爻、奇门遁甲……）和新字段的编号，也在 issue 里登记。
+PBC 使用 Crockford Base32 和 Bech32m 校验。校验失败时，请核对原码。排盘结果由接收方按自己的计算规则生成。
 
 ## 开发
 
-```bash
-npm test
-```
+在仓库根目录运行 `npm test`。实现其他语言版本时，请按[规范](SPEC.zh.md)核对[测试样例](test/)，包括有效编码、无效编码和可跳过的附注。Python 与 JavaScript 共用这组样例。
 
-`index.js` 从 PBlossom 的源码同步而来，PBlossom 线上跑的就是这份代码；修改先在那边落地。
+参考实现 `index.js` 从 PBlossom 同步。新增占法、字段或登记兼容应用，请[提交议题](https://github.com/WJSGZZ/pbcode/issues)。
 
-## 许可
-
-MIT
+[MIT](LICENSE)

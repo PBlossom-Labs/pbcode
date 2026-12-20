@@ -1,8 +1,10 @@
-# pbcode (Python)
+# pbcode for Python
 
-PBC (PBCode, 卦码) is a permanent, checksummed, one-line code for a divination cast — Meihua Yishu, Xiao Liuren and Da Liuren. This package is a Python port of the JavaScript reference implementation in this repository and is tested against the same language-neutral vectors (`../test/`), plus a randomized cross-check against the JavaScript code. The format itself is defined in [SPEC.md](../SPEC.md).
+Encode and decode Meihua Yishu, Xiao Liuren and Da Liuren casts using the [PBC format](https://github.com/WJSGZZ/pbcode/blob/main/SPEC.md). The package stores chart inputs in a single checksummed string. The receiving app calculates the chart.
 
-No dependencies; Python 3.8+.
+## Quick start
+
+Python 3.8 or later. No runtime dependencies. The example uses local time with the default UTC offset of +8 hours.
 
 ```sh
 pip install pbcode
@@ -29,7 +31,11 @@ except pbcode.CastCodeError as e:
     print(e.code, e.position, e)   # checksum 32 PBC 校验不通过，……
 ```
 
-Casts are plain dicts with the same keys as the JavaScript API (`method`, `time`, `offset`, `numbers`, `longitude`, `overrides`, `question`, `tags`, `accuracy`), so JSON maps 1:1.
+## API
+
+Use `pbcode.identity_of(code)` before sharing. Full codes can include the question, tags and feedback.
+
+Casts are plain dictionaries with the same keys as the JavaScript API (`method`, `time`, `offset`, `numbers`, `longitude`, `overrides`, `question`, `tags`, `accuracy`), so JSON maps 1:1.
 
 | Python | JavaScript |
 | --- | --- |
@@ -42,9 +48,11 @@ Casts are plain dicts with the same keys as the JavaScript API (`method`, `time`
 | `to_scene(cast)` / `from_scene(scene)` | `toScene` / `fromScene` (SPEC §7.3) |
 | `CastCodeError` (`.code`, `.position`, `.field`, `.limit`) | `CastCodeError` |
 
-Error messages are the same Chinese messages as the reference implementation; match on `.code`, not on the text.
+Handle errors by `.code`. Messages are in Chinese.
 
 ## Tests
+
+Run the shared [test vectors](https://github.com/WJSGZZ/pbcode/tree/main/test) from the `python/` directory of a repository checkout.
 
 ```sh
 uv run --with pytest --with-editable . pytest
