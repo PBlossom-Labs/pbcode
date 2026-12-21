@@ -1,7 +1,7 @@
 """PBC (PBCode, 卦码): a permanent, checksummed, one-line code for a divination cast.
 
 Python port of the JavaScript reference implementation (``index.js`` in
-https://github.com/WJSGZZ/pbcode). The format is defined in ``SPEC.md``; the
+https://github.com/PBlossom-Labs/pbcode). The format is defined in ``SPEC.md``; the
 JavaScript implementation is the source of truth and this module is tested
 against the same language-neutral vectors and against it directly.
 

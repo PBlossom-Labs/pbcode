@@ -40,6 +40,6 @@ PBC uses Crockford Base32 and a Bech32m checksum. If validation fails, check the
 
 Run `npm test` from the repository root. For a new implementation, follow the [specification](SPEC.md) and check the [test vectors](test/) for valid codes, invalid codes and annotations to skip. Python and JavaScript share the same vectors.
 
-The reference implementation in `index.js` is synced from PBlossom. [Open an issue](https://github.com/WJSGZZ/pbcode/issues) to propose a method or field, or to list a compatible app.
+The reference implementation in `index.js` is synced from PBlossom. [Open an issue](https://github.com/PBlossom-Labs/pbcode/issues) to propose a method or field, or to list a compatible app.
 
 [MIT](LICENSE)

@@ -35,10 +35,10 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/WJSGZZ/pbcode.git"
+    "url": "git+https://github.com/PBlossom-Labs/pbcode.git"
   },
-  "homepage": "https://github.com/WJSGZZ/pbcode#readme",
-  "bugs": "https://github.com/WJSGZZ/pbcode/issues",
+  "homepage": "https://github.com/PBlossom-Labs/pbcode#readme",
+  "bugs": "https://github.com/PBlossom-Labs/pbcode/issues",
   "license": "MIT",
   "engines": {
     "node": ">=12"

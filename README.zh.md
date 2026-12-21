@@ -40,6 +40,6 @@ PBC 使用 Crockford Base32 和 Bech32m 校验。校验失败时，请核对原�
 
 在仓库根目录运行 `npm test`。实现其他语言版本时，请按[规范](SPEC.zh.md)核对[测试样例](test/)，包括有效编码、无效编码和可跳过的附注。Python 与 JavaScript 共用这组样例。
 
-参考实现 `index.js` 从 PBlossom 同步。新增占法、字段或登记兼容应用，请[提交议题](https://github.com/WJSGZZ/pbcode/issues)。
+参考实现 `index.js` 从 PBlossom 同步。新增占法、字段或登记兼容应用，请[提交议题](https://github.com/PBlossom-Labs/pbcode/issues)。
 
 [MIT](LICENSE)

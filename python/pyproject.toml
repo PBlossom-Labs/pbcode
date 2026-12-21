@@ -19,9 +19,9 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/WJSGZZ/pbcode"
-Specification = "https://github.com/WJSGZZ/pbcode/blob/main/SPEC.md"
-Issues = "https://github.com/WJSGZZ/pbcode/issues"
+Homepage = "https://github.com/PBlossom-Labs/pbcode"
+Specification = "https://github.com/PBlossom-Labs/pbcode/blob/main/SPEC.md"
+Issues = "https://github.com/PBlossom-Labs/pbcode/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/pbcode"]

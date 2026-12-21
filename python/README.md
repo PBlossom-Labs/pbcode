@@ -1,6 +1,6 @@
 # pbcode for Python
 
-Encode and decode Meihua Yishu, Xiao Liuren and Da Liuren casts using the [PBC format](https://github.com/WJSGZZ/pbcode/blob/main/SPEC.md). The package stores chart inputs in a single checksummed string. The receiving app calculates the chart.
+Encode and decode Meihua Yishu, Xiao Liuren and Da Liuren casts using the [PBC format](https://github.com/PBlossom-Labs/pbcode/blob/main/SPEC.md). The package stores chart inputs in a single checksummed string. The receiving app calculates the chart.
 
 ## Quick start
 
@@ -52,7 +52,7 @@ Handle errors by `.code`. Messages are in Chinese.
 
 ## Tests
 
-Run the shared [test vectors](https://github.com/WJSGZZ/pbcode/tree/main/test) from the `python/` directory of a repository checkout.
+Run the shared [test vectors](https://github.com/PBlossom-Labs/pbcode/tree/main/test) from the `python/` directory of a repository checkout.
 
 ```sh
 uv run --with pytest --with-editable . pytest
