@@ -47,4 +47,12 @@ const codes = vectors.map((v) => v.code)
   assert.ok(text.includes('00 01 01 01 05 de c4 d5 b1 0d 03 03 03 08 05'), `${file} §9 bytes out of sync`)
 })
 
+
+// Keep both language editions in sync with the published npm entry point.
+const packageName = require('../package.json').name
+for (const file of ['README.md', 'README.zh.md', 'SPEC.md', 'SPEC.zh.md']) {
+  const text = fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
+  assert.ok(text.includes(`npm install ${packageName}`), `${file}: wrong install name`)
+  assert.ok(text.includes(`require('${packageName}')`), `${file}: wrong CommonJS name`)
+}
 console.log(`pbcode: ${vectors.length} vectors, ${invalid.length} rejections, ${skip.length} skip case, collection — all pass`)

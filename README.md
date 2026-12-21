@@ -1,4 +1,4 @@
-# pbcode
+# PBCode
 
 [中文](README.zh.md) · [Specification](SPEC.md) · [Python](python/README.md)
 
@@ -11,11 +11,11 @@ PBC is an open format for sharing and archiving divination casts. A single line 
 Use Node.js 12 or later. Enter local time. The UTC offset defaults to +8 hours.
 
 ```bash
-npm install @wjsgzz/pbcode
+npm install @pblossom/code
 ```
 
 ```js
-const pbc = require('@wjsgzz/pbcode')
+const pbc = require('@pblossom/code')
 
 const code = pbc.encode({
   method: 'meihua',

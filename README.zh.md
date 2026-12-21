@@ -1,4 +1,4 @@
-# pbcode
+# PBCode
 
 [English](README.md) · [格式规范](SPEC.zh.md) · [Python](python/README.md)
 
@@ -11,11 +11,11 @@ PBC 是一种开放的卦码格式。它把排盘参数编码成一行文本，�
 使用 Node.js 12 或更高版本。时间按当地钟表时间填写，默认时区偏移为 UTC+8。
 
 ```bash
-npm install @wjsgzz/pbcode
+npm install @pblossom/code
 ```
 
 ```js
-const pbc = require('@wjsgzz/pbcode')
+const pbc = require('@pblossom/code')
 
 const code = pbc.encode({
   method: 'meihua',

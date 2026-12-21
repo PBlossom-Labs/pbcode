@@ -254,11 +254,11 @@ An unregistered field in the annotation range: decoding succeeds with everything
 ## 12. Using it
 
 ```bash
-npm install @wjsgzz/pbcode
+npm install @pblossom/code
 ```
 
 ```js
-const pbc = require('@wjsgzz/pbcode')
+const pbc = require('@pblossom/code')
 
 // time is wall-clock time
 const code = pbc.encode({ method: 'meihua', time: { y: 2026, mo: 12, d: 10, h: 14, mi: 3, s: 27 }, numbers: [3, 8, 5] })
