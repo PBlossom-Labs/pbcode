@@ -1,25 +1,24 @@
-# 推送 v* 标签时把 python/ 发布到 PyPI（也可在 Actions 页手动运行）。
-# 用 PyPI 的可信发布（Trusted Publishing）：不存任何令牌。
-# 一次性设置：pypi.org → Account settings → Publishing → Add a new pending publisher → GitHub，
-# 填 PyPI Project Name = pbcode，Owner = WJSGZZ，Repository name = pbcode，Workflow name = pypi.yml，Environment name = pypi。
+# PyPI trusted publisher: PBlossom-Labs/pbcode, pypi.yml, environment pypi.
+# 手动重试也要选对应版本的标签。
 name: pypi
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
-  publish:
+  build:
+    if: github.repository == 'PBlossom-Labs/pbcode' && startsWith(github.ref, 'refs/tags/v') && !github.event.deleted
     runs-on: ubuntu-latest
-    environment: pypi
-    permissions:
-      contents: read
-      id-token: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
       - name: 测试（含与 JS 版的随机比对）
         working-directory: python
         run: uv run --isolated --python 3.12 --with pytest --with-editable . pytest -q
@@ -28,9 +27,27 @@ jobs:
           py=$(grep -m1 '^version' python/pyproject.toml | cut -d'"' -f2)
           js=$(node -p "require('./package.json').version")
           test "$py" = "$js"
+          test "v$py" = "${GITHUB_REF_NAME}"
       - name: 打包
         working-directory: python
         run: uv build
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: python-package
+          path: python/dist/
+          if-no-files-found: error
+          retention-days: 1
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: python-package
+          path: python/dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
         with:
           packages-dir: python/dist/

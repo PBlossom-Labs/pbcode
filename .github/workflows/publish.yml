@@ -1,26 +1,41 @@
-# 推送 v* 标签（如 v1.0.1）时自动发布到 npm。
-# 用 npm 的“可信发布”（Trusted Publishing）：npm 直接认这个仓库的这个工作流，不存任何令牌，也不用每次过两步验证，
-# 发出去的包还会带“来源证明”（provenance），别人能看到它确实是从这个仓库构建的。
-# 一次性设置：npmjs.com → @pblossom/code → Settings → Trusted Publisher → GitHub Actions，
-# 填 Organization or user = WJSGZZ，Repository = pbcode，Workflow filename = publish.yml。
+# npm trusted publisher: PBlossom-Labs/pbcode, publish.yml.
 name: publish
 on:
   push:
     tags: ['v*']
 permissions:
   contents: read
-  id-token: write
 jobs:
-  publish:
+  build:
+    if: github.repository == 'PBlossom-Labs/pbcode' && !github.event.deleted
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org
-      - run: npm install -g npm@latest
-      - run: npm test
       - name: 标签要和 package.json 的版本一致
         run: test "v$(node -p "require('./package.json').version")" = "${GITHUB_REF_NAME}"
-      - run: npm publish
+      - run: npm test
+      - run: npm pack --ignore-scripts
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: npm-package
+          path: '*.tgz'
+          if-no-files-found: error
+          retention-days: 1
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: npm-package
+      - run: npm publish ./*.tgz --ignore-scripts --access public --registry=https://registry.npmjs.org
