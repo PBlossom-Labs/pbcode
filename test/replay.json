@@ -1,0 +1,116 @@
+[
+  {
+    "record": {
+      "method": "meihua",
+      "at": "2026-12-10T14:03:27+08:00",
+      "numbers": [
+        6,
+        1,
+        3
+      ]
+    },
+    "code": "PB1000G2085VV2DBC8D0C1GC083MPMJQP"
+  },
+  {
+    "record": {
+      "method": "xiaoliuren",
+      "at": "2026-02-10T23:30:00+08:00"
+    },
+    "code": "PB1000G4085Y3YXV60D7Z6DWQ"
+  },
+  {
+    "record": {
+      "method": "xiaoliuren",
+      "at": "2026-02-10T15:30:00+00:00",
+      "numbers": [
+        8,
+        1,
+        2
+      ]
+    },
+    "code": "PB1000G4085Y2XXN60D080G00R3100G4855836"
+  },
+  {
+    "record": {
+      "method": "liuren",
+      "at": "2024-01-13T12:00:00+08:00"
+    },
+    "code": "PB1000G6085G3PS7PGC2PF1Y3"
+  },
+  {
+    "record": {
+      "method": "liuren",
+      "at": "2024-01-13T12:00:00+08:00",
+      "sheHai": "tanyuan"
+    },
+    "code": "PB1000G6085G3PS7PGC140G2SXJ8BK"
+  },
+  {
+    "record": {
+      "method": "liuren",
+      "at": "2026-02-10T23:30:00+08:00",
+      "longitude": 120.86,
+      "overrides": {
+        "monthGeneral": "辰",
+        "hourBranch": null,
+        "nobleMode": "night"
+      },
+      "sheHai": "tanyuan"
+    },
+    "code": "PB1000G6085Y3YXV60D0G1YSF010M1GA002140G24FGBXB"
+  },
+  {
+    "record": {
+      "method": "bazi",
+      "at": "2026-02-10T23:30:00+08:00"
+    },
+    "code": "PB1000G8085Y3YXV60DEFZCPY"
+  },
+  {
+    "record": {
+      "method": "bazi",
+      "at": "2026-02-10T23:30:00+08:00",
+      "gender": "female"
+    },
+    "code": "PB1000G8085Y3YXV60D0W0G4T20BH9"
+  },
+  {
+    "record": {
+      "method": "bazi",
+      "at": "2026-02-10T23:30:00+08:00",
+      "gender": "female",
+      "dayBoundary": "00:00"
+    },
+    "code": "PB1000G8085Y3YXV60D0W0G42G10400M0ZM"
+  },
+  {
+    "record": {
+      "method": "ziwei",
+      "at": "2026-02-10T23:30:00+08:00",
+      "gender": "male"
+    },
+    "code": "PB1000GA085Y3YXV60D0W0G2M1ZM4Y"
+  },
+  {
+    "record": {
+      "method": "qimen",
+      "at": "2026-02-10T10:00:00-05:30"
+    },
+    "code": "PB1000GC085R23DH60D08196181BKR8J"
+  },
+  {
+    "record": {
+      "method": "liuyao",
+      "at": "2026-02-10T23:30:00+08:00",
+      "lines": [
+        9,
+        7,
+        9,
+        6,
+        7,
+        6
+      ]
+    },
+    "code": "PB1000GE085Y3YXV60D1030J1R90R3GC55NFWA"
+  }
+]

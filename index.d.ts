@@ -1,6 +1,29 @@
 // Types for @pblossom/code — the PBC (PB1) reference implementation. See SPEC.md.
 
-export type Method = 'meihua' | 'xiaoliuren' | 'liuren'
+export as namespace PBCode
+export type Gender = 'male' | 'female'
+export type Line = 6 | 7 | 8 | 9
+export type Lines = readonly [Line, Line, Line, Line, Line, Line]
+export interface Overrides {
+  monthGeneral?: Branch | null
+  hourBranch?: Branch | null
+  nobleMode?: 'day' | 'night' | null
+}
+
+/** Local clock time with seconds and explicit offset. No annotations. */
+export type ReplayRecord = { at: string } & (
+  | { method: 'meihua'; numbers: readonly [number, number, number] }
+  | { method: 'xiaoliuren'; numbers?: readonly [number, number, number] }
+  | { method: 'liuren'; longitude?: number; overrides?: Overrides; sheHai?: 'pb' | 'tanyuan' }
+  | { method: 'bazi'; gender?: Gender; dayBoundary?: '23:00' | '00:00' }
+  | { method: 'ziwei'; gender: Gender }
+  | { method: 'qimen' }
+  | { method: 'liuyao'; lines: Lines }
+)
+export function pack(record: ReplayRecord): string
+export function unpack(text: string): ReplayRecord
+
+export type Method = ReplayRecord['method']
 export type Branch = '子' | '丑' | '寅' | '卯' | '辰' | '巳' | '午' | '未' | '申' | '酉' | '戌' | '亥'
 
 /** Local wall-clock time as the user saw it. Proleptic Gregorian, astronomical years (year 0 exists). */
@@ -16,7 +39,11 @@ export interface Cast {
   /** Degrees, east positive, stored to 0.01°. liuren only. */
   longitude?: number | null
   /** Manual overrides. liuren only. */
-  overrides?: { monthGeneral?: Branch | null; hourBranch?: Branch | null; nobleMode?: 'day' | 'night' | null } | null
+  overrides?: Overrides | null
+  gender?: Gender
+  lines?: Lines
+  sheHai?: 'pb' | 'tanyuan'
+  dayBoundary?: '23:00' | '00:00'
   /** Annotation: the question, at most 30 characters. */
   question?: string
   /** Annotation: at most 3 tags, each at most 8 characters. */

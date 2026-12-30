@@ -19,6 +19,8 @@ __all__ = [
     "CastCodeError",
     "encode",
     "decode",
+    "pack",
+    "unpack",
     "identity_of",
     "read_collection",
     "format",
@@ -29,7 +31,7 @@ __all__ = [
     "TAG_BITS",
 ]
 
-__version__ = "1.0.1"
+__version__ = "1.1.0.dev1"
 
 VERSION = 1
 HRP = "pb"
@@ -44,9 +46,13 @@ MAX_SAFE_INTEGER = 2**53 - 1
 METHODS = {
     1: {"name": "meihua", "required": (1, 3), "allowed": (1, 2, 3)},
     2: {"name": "xiaoliuren", "required": (1,), "allowed": (1, 2, 3)},
-    3: {"name": "liuren", "required": (1,), "allowed": (1, 2, 4, 5)},
+    3: {"name": "liuren", "required": (1,), "allowed": (1, 2, 4, 5, 9)},
+    4: {"name": "bazi", "required": (1,), "allowed": (1, 2, 7, 10)},
+    5: {"name": "ziwei", "required": (1, 7), "allowed": (1, 2, 7)},
+    6: {"name": "qimen", "required": (1,), "allowed": (1, 2)},
+    7: {"name": "liuyao", "required": (1, 8), "allowed": (1, 2, 8)},
 }
-METHOD_ID = {"meihua": 1, "xiaoliuren": 2, "liuren": 3}
+METHOD_ID = {spec["name"]: n for n, spec in METHODS.items()}
 
 # Field numbers (SPEC §4.1, §4.2)
 F_METHOD = 0
@@ -55,11 +61,25 @@ F_OFFSET = 2
 F_NUMBERS = 3
 F_LONGITUDE = 4
 F_LIUREN_OVERRIDES = 5
+F_GENDER = 7
+F_LINES = 8
+F_SHE_HAI = 9
+F_DAY_BOUNDARY = 10
 F_QUESTION = 64
 F_TAGS = 65
 F_CUSTOM_TAG = 66
 F_ACCURACY = 67
-KNOWN_IDENTITY = (0, 1, 2, 3, 4, 5)
+RECORD_FIELDS = {
+    F_NUMBERS: "numbers", F_LONGITUDE: "longitude", F_LIUREN_OVERRIDES: "overrides",
+    F_GENDER: "gender", F_LINES: "lines", F_SHE_HAI: "sheHai", F_DAY_BOUNDARY: "dayBoundary",
+}
+KNOWN_IDENTITY = (F_METHOD, F_TIME, F_OFFSET, *RECORD_FIELDS)
+# Non-default choices are numbered from one. A default has no wire representation.
+ENUM_FIELDS = {
+    F_GENDER: (None, ("male", "female")),
+    F_SHE_HAI: ("pb", ("tanyuan",)),
+    F_DAY_BOUNDARY: ("23:00", ("00:00",)),
+}
 DEFAULT_OFFSET = 480
 MAX_OFFSET = 18 * 60
 MAX_LONGITUDE = 18000
@@ -368,6 +388,13 @@ def _wall_parts(sec):
 
 
 # ---------- binary layer ----------
+def _check_lines(lines):
+    if not isinstance(lines, (list, tuple)) or len(lines) != 6 or not all(
+        _is_uint(n) and 6 <= n <= 9 for n in lines
+    ):
+        _fail("lines", "六爻须从初爻到上爻依次填入六个 6 到 9 的整数")
+
+
 def _cast_to_fields(cast, identity_only):
     """cast -> [(num, bytes)] already in canonical order."""
     if not _js_truthy(cast) or not isinstance(cast, (dict, list, tuple)):
@@ -435,6 +462,26 @@ def _cast_to_fields(cast, identity_only):
         if F_LIUREN_OVERRIDES not in spec["allowed"]:
             _fail("field", "这种方法没有手动改动")
         put(F_LIUREN_OVERRIDES, _uvarint_bytes([mg, hb, nm]))
+
+    if ov.get("sheHai") is not None:
+        _fail("overrides", "请将 sheHai 放在顶层")
+    for num in (F_GENDER, F_LINES, F_SHE_HAI, F_DAY_BOUNDARY):
+        key = RECORD_FIELDS[num]
+        value = cast.get(key)
+        if value is None and num not in spec["required"]:
+            continue
+        if num not in spec["allowed"]:
+            _fail("field", "这种方法不该有这个字段")
+        if num == F_LINES:
+            _check_lines(value)
+            put(num, _uvarint_bytes(value))
+        else:
+            default, choices = ENUM_FIELDS[num]
+            if default is not None and value == default:
+                continue
+            if value not in choices:
+                _fail(key, "%s 无效" % key)
+            put(num, _uvarint_bytes([choices.index(value) + 1]))
 
     if not identity_only:
         q = _clean_text(cast.get("question"), MAX_QUESTION, "备注")
@@ -562,6 +609,17 @@ def _fields_to_cast(fields):
                 "hourBranch": ZHI[v[1] - 1] if v[1] else None,
                 "nobleMode": "day" if v[2] == 1 else "night" if v[2] == 2 else None,
             }
+        elif num == F_LINES:
+            v = _read_uvarints(data)
+            _check_lines(v)
+            cast["lines"] = v
+        elif num in ENUM_FIELDS:
+            key = RECORD_FIELDS[num]
+            _, choices = ENUM_FIELDS[num]
+            v = one(data)
+            if not 1 <= v <= len(choices):
+                _fail(key, "%s 无效" % key)
+            cast[key] = choices[v - 1]
         elif num == F_QUESTION:
             cast["question"] = _check_stored_text(data, MAX_QUESTION, "备注")
         elif num == F_TAGS:
@@ -731,6 +789,76 @@ def decode(text):
     if not lossy and normalize_input(text) != code:
         _fail("noncanonical", "PBC 不是规范写法")
     return {"cast": cast, "code": code, "identity": encode(cast, identity=True)}
+
+
+_AT = re.compile(r"(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(Z|([+-])(\d\d):(\d\d))", re.ASCII)
+_OVERRIDE_CHOICES = {"monthGeneral": ZHI, "hourBranch": ZHI, "nobleMode": ("day", "night")}
+
+
+def _parse_at(at):
+    match = _AT.fullmatch(at) if isinstance(at, str) else None
+    if not match or match[1] == "0000":
+        _fail("time", "at 须为带时区偏移的完整日期和时间，精确到秒")
+    time = dict(zip(("y", "mo", "d", "h", "mi", "s"), map(int, match.groups()[:6])))
+    if match[7] == "Z":
+        return time, 0
+    hour, minute = int(match[9]), int(match[10])
+    if minute > 59 or match[7] == "-00:00":
+        _fail("time", "时区偏移无效")
+    # encode checks calendar validity and ±18:00 without converting the wall clock to UTC.
+    return time, (hour * 60 + minute) * (-1 if match[8] == "-" else 1)
+
+
+def pack(record):
+    """Encode an identity-only dict with an explicit offset in at, without coercion or rounding."""
+    if not isinstance(record, dict):
+        _fail("input", "缺少复盘记录")
+    method = record.get("method")
+    if not isinstance(method, str) or method not in METHOD_ID:
+        _fail("method", "不认识的方法")
+    time, offset = _parse_at(record.get("at"))
+    allowed = METHODS[METHOD_ID[method]]["allowed"]
+    keys = {key for num, key in RECORD_FIELDS.items() if num in allowed}
+    cast = {key: value for key, value in record.items() if key not in ("method", "at")}
+    if cast.keys() - keys or any(v is None for v in cast.values()):
+        _fail("field", "复盘记录含有不适用或空的字段")
+    if "numbers" in cast:
+        numbers = cast["numbers"]
+        if not isinstance(numbers, list) or len(numbers) != 3 or not all(
+            type(n) is int and _is_uint(n) for n in numbers
+        ):
+            _fail("numbers", "报数必须是三个非负整数")
+    if "lines" in cast:
+        lines = cast["lines"]
+        if not isinstance(lines, list) or not all(type(n) is int for n in lines):
+            _fail("lines", "六爻须填入整数列表")
+    if "longitude" in cast:
+        lon = cast["longitude"]
+        if not _is_num(lon) or not -180 <= lon <= 180 or round(lon, 2) != lon:
+            _fail("range", "经度须在正负 180 度以内，最多保留两位小数")
+    if "overrides" in cast:
+        ov = cast["overrides"]
+        if not isinstance(ov, dict) or any(
+            key not in _OVERRIDE_CHOICES or (value is not None and value not in _OVERRIDE_CHOICES[key])
+            for key, value in ov.items()
+        ):
+            _fail("overrides", "手动改动无效")
+    return encode(dict(cast, method=method, time=time, offset=offset), identity=True)
+
+
+def unpack(text):
+    """Return the identity record, preserving wall time and writing the offset as ±HH:mm."""
+    if not isinstance(text, str):
+        _fail("input", "卦码须为字符串")
+    cast = decode(text)["cast"]
+    time = cast["time"]
+    if not 1 <= time["y"] <= 9999:
+        _fail("time", "复盘记录的年份须为 0001 至 9999")
+    offset = cast.get("offset", DEFAULT_OFFSET)
+    hour, minute = divmod(abs(offset), 60)
+    at = "{y:04d}-{mo:02d}-{d:02d}T{h:02d}:{mi:02d}:{s:02d}".format(**time)
+    at += ("-" if offset < 0 else "+") + f"{hour:02d}:{minute:02d}"
+    return {"method": cast["method"], "at": at, **{k: cast[k] for k in RECORD_FIELDS.values() if k in cast}}
 
 
 def identity_of(text):

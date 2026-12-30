@@ -11,7 +11,7 @@ PB100-0G208-5VV2D-BC8D0-C1G62-0510Q-D68
 [Open this example in PBlossom](https://pblossom.art/?pbc=PB1000G2085VV2DBC8D0C1G620510QD68). It records a Meihua Yishu cast with the numbers 3, 8 and 5 at 14:03:27 on 10 December 2026 (UTC+8).
 
 - **Status:** format version 1, frozen. Every code already issued will decode to the same meaning in all future versions.
-- **Reference implementation:** [`index.js`](index.js) — one file, no dependencies, MIT. It is the code PBlossom itself runs.
+- The [reference implementation](index.js) has no runtime dependencies. New entries in §4 target the 1.1 development build. Older readers must reject unknown methods and identity fields.
 - **Test vectors:** [`test/`](test/), as JSON that any language can read. `npm test` checks them.
 
 The Chinese and English documents describe the same format. Where they ever disagree, the test vectors decide.
@@ -22,10 +22,10 @@ The Chinese and English documents describe the same format. Where they ever disa
 
 | In the code | Not in the code |
 |---|---|
-| Method, cast time, UTC offset, numbers, longitude, Da Liuren overrides (identity) | Hexagram names, chart, verdict, scores, timing: all recomputed from the inputs |
+| Method, cast time, UTC offset, numbers, longitude, Da Liu Ren overrides, gender, lines and registered choices (identity) | Hexagram names, chart, verdict, scores, timing: all recomputed from the inputs |
 | Question, tags, feedback (optional annotations) | Rule versions, interpretations: those belong to each program and reader |
 
-Different programs, or different versions of one program, may read the same code differently. They must all lay out the same chart.
+Readers recover the same inputs. Chart agreement also requires compatible calendar data and rules. If a specified rule is unavailable, keep the record and report the difference instead of silently substituting a default.
 
 Principles:
 
@@ -98,7 +98,12 @@ The **identity code** is the code built from identity fields only (numbers < 64)
 | 3 | numbers | 3 uvarints | none | Three numbers for Meihua or Xiao Liuren, exactly as given, not reduced. Meihua writes them even when they were the time-derived defaults: the Meihua chart depends only on these three numbers |
 | 4 | longitude | zigzag, 0.01° | none (no true solar time) | East positive, range ±180° |
 | 5 | liuren-overrides | 3 uvarints: month general, hour branch, noble | none (all automatic) | Month general and hour branch: 0 automatic, 1–12 for 子 through 亥. Noble: 0 automatic, 1 day, 2 night. If all three are 0 the field is omitted |
-| 6–47 | unassigned | | | |
+| 6 | reserved | | | Historical rejection vector |
+| 7 | gender | uvarint | absent | 1 male, 2 female. Optional for BaZi, required for Zi Wei |
+| 8 | lines | 6 uvarints | none | Bottom to top. 6 moving yin, 7 yang, 8 yin, 9 moving yang |
+| 9 | sheHai | uvarint | pb | Only 1 (tanyuan) is assigned. Top-level, independent of field 5 |
+| 10 | dayBoundary | uvarint | 23:00 | Only 1 (00:00) is assigned. Day pillar rollover |
+| 11–47 | unassigned | | | |
 
 ### 4.2 Annotation fields
 
@@ -120,8 +125,12 @@ Renamed, not redefined: bit 2 was called 财运 and the field-67 values were 挺
 | 0 | reserved, never used | | |
 | 1 | Meihua Yishu 梅花易数 | 1 time, 3 numbers | 2 offset |
 | 2 | Xiao Liuren 小六壬 | 1 time | 2 offset, 3 numbers |
-| 3 | Da Liuren 大六壬 | 1 time | 2 offset, 4 longitude, 5 overrides |
-| 4+ | unassigned — e.g. Liuyao, Qimen Dunjia | | |
+| 3 | Da Liu Ren (liuren) | 1 time | 2 offset, 4 longitude, 5 overrides, 9 sheHai |
+| 4 | BaZi (bazi) | 1 birth time | 2 offset, 7 gender, 10 dayBoundary |
+| 5 | Zi Wei Dou Shu (ziwei) | 1 birth time, 7 gender | 2 offset |
+| 6 | Qimen (qimen) | 1 time | 2 offset |
+| 7 | Liu Yao (liuyao) | 1 time, 8 lines | 2 offset |
+| 8+ | unassigned | | |
 
 An identity field that the method does not use is rejected.
 
@@ -131,13 +140,21 @@ An identity field that the method does not use is rejected.
 - Retired numbers are marked retired and **never reassigned**.
 - When adding a field, ask one question: without it, could the chart come out differently? If yes, it is an identity field; if no, an annotation.
 
+### 4.5 Replay conventions
+
+Omit default choices. Zero is invalid in fields 7–10. The method and field values identify the selected conventions. Legacy records cannot establish which software or algorithm revision produced a chart.
+
+- Recover the instant from wall time and offset. PB calculations use UTC+8. The default day pillar changes at 23:00. BaZi changes year at Start of Spring and month at the twelve jie. Zi Wei uses the effective lunar year. Qimen uses hourly rotating Chai Bu and Liu Yao uses Na Jia.
+- For Meihua, reduce the upper, lower and moving numbers modulo 8, 8 and 6, replacing zero remainders with the divisor. Xiao Liu Ren uses month, day and hour when numbers are absent. A calculator may decline zero inputs even though a reader can recover them.
+- Da Liu Ren's default pb excludes the starting point and counts control of the upper spirit. The tanyuan option includes the starting point and follows the direction of control. At noon on 2024-01-13 UTC+8 the transmissions are 寅酉辰 and 子未寅 respectively. See the [cross-language cases](test/replay.json).
+
 ## 5. Versions
 
 The `1` in `PB1` is the **format version**. It fixes the binary syntax (§3), the alphabet and the checksum (§6).
 
 - New methods and fields are registered, not versioned.
 - Only a change to the binary syntax or the checksum moves the format to `PB2`. A decoder that doesn't know a version rejects it.
-- Codes carry no "rule version". The same code is the same cast everywhere; different readings of it are expected.
+- A code does not pin a software release. Register new calculation choices separately and never reinterpret historical defaults.
 
 ## 6. Text layer
 
@@ -162,6 +179,8 @@ Why bech32m and not CRC-16: people mistype characters, not bits. bech32m guarant
 ## 7. Links and QR codes
 
 ### 7.1 Web link
+
+Use any domain or stay offline. The original PBlossom URL below illustrates the link convention. Check client support before sending extended codes.
 
 ```text
 https://pblossom.art/?pbc=<canonical code>
@@ -246,12 +265,16 @@ An unregistered field in the annotation range: decoding succeeds with everything
 
 ## 11. Privacy
 
+Even identity-only codes expose birth time and any gender supplied. Export on request and keep personal records out of public links and logs.
+
 - A code holds the exact cast time and, for Da Liuren, possibly a longitude — together they can say where someone was and when. Longitude is kept only to the 0.01° charting needs.
 - Full codes carry the question, tags and feedback. **Anything sent to other people uses the identity code**: PBlossom's share links and export-image QR codes carry only the cast, while Copy PBC and export-all keep everything for the owner's backups. Other implementations should split by purpose the same way rather than ask users each time.
 - Before publishing a collection for research, drop questions and custom tags (they can name people or private matters) and note lines; keep the cast, built-in tags and feedback.
 - A code is not a secret. Anyone can make one; never use it as a credential.
 
 ## 12. Using it
+
+In the 1.1 development build, `pack(record)` accepts only the calculation inputs in §4. Use `at` with years 0001–9999 and seconds, e.g. `2026-12-10T14:03:27+08:00`. Z is valid, -00:00 is not. Longitude has at most two decimal places. Omit unused options. Null in overrides means automatic. `unpack(code)` drops annotations and writes offsets as ±HH:mm. For other years or annotations, use the original API below.
 
 ```bash
 npm install @pblossom/code
@@ -266,10 +289,10 @@ pbc.format(code)          // 'PB100-0G208-5VV2D-BC8D0-C1G62-0510Q-D68'
 
 // lenient input, strict decoding: anything non-canonical throws CastCodeError
 const { cast, code: canonical, identity } = pbc.decode('pb100-0g208-5vv2d-bc8d0-c1g62-0510q-d68')
-pbc.identityOf(a) === pbc.identityOf(b)   // same cast?
+pbc.identityOf(code) === identity   // same cast?
 ```
 
-A cast object has `method` (`meihua`, `xiaoliuren`, `liuren`), `time` (`{ y, mo, d, h, mi, s }`, wall-clock), `offset` (minutes, default 480), `numbers`, `longitude` (degrees), `overrides` (`{ monthGeneral, hourBranch, nobleMode }`), `question`, `tags` and `accuracy` (feedback: `符合`, `部分`, `不符`). Full types are in [`index.d.ts`](index.d.ts).
+A cast object has `method` (see §4.3), `time` (`{ y, mo, d, h, mi, s }`, wall-clock), `offset` (minutes, default 480), `numbers`, `longitude` (degrees), `overrides` (`{ monthGeneral, hourBranch, nobleMode }`), `question`, `tags` and `accuracy` (feedback: `符合`, `部分`, `不符`). Full types are in [`index.d.ts`](index.d.ts).
 
 `CastCodeError` has a `code` (`checksum`, `noncanonical`, `unsupported`, …). For a checksum failure it may also have `position`, the likely mistyped character. Its messages are in Chinese, written for end users.
 

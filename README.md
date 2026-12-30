@@ -1,45 +1,86 @@
-# PBCode
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/code-dark.png">
+    <img src="docs/code.png" width="100%" alt="PBCode">
+  </picture>
+</p>
 
-[中文](README.zh.md) · [Specification](SPEC.md) · [Python](python/README.md)
+<p align="center"><strong>Portable inputs for Chinese charts</strong></p>
+<p align="center">
+  <a href="README.zh.md">中文</a> · <a href="#integration">Usage</a> · <a href="python/README.md">Python</a> · <a href="SPEC.md">Spec</a>
+</p>
 
-PBC is an open format for sharing and archiving divination casts. A single line of text stores the inputs an app needs to recalculate a chart. It supports Meihua Yishu, Xiao Liuren and Da Liuren.
+PBCode encodes a chart’s original inputs in a single line. A second app can read the time, numbers and calculation options, then use its own engine. Both steps work offline. No account or PBEngine installation is required.
 
-[Open the example in PBlossom](https://pblossom.art/?pbc=PB1000G2085VV2DBC8D0C1G620510QD68). This Meihua Yishu cast uses the numbers 3, 8 and 5 at 14:03:27 on 10 December 2026 (UTC+8).
+## Try the example
 
-## Quick start
+The curve above was drawn from this code. It holds a Meihua reading with the numbers **6, 1 and 3**.
 
-Use Node.js 12 or later. Enter local time. The UTC offset defaults to +8 hours.
-
-```bash
-npm install @pblossom/code
+```text
+PB1000G2085VV2DBC8D0C1GC083MPMJQP
 ```
+
+From the root of this checkout, run the [standalone example](examples/meihua.cjs) with Node.js 12 or later. There are no packages to install.
+
+```sh
+node examples/meihua.cjs PB1000G2085VV2DBC8D0C1GC083MPMJQP
+```
+
+The third line changes **水天需 (Waiting)** into **水泽节 (Limitation)**. PBCode recovers the inputs. The example computes both hexagrams independently.
+
+## Integration
+
+For the **1.1 development build**, copy [index.js](index.js) into your project. Include [index.d.ts](index.d.ts) for TypeScript. If you installed 1.0 from npm, use the [original API](#original-api).
+
+```js
+const { pack, unpack } = require('./index.js')
+
+const code = pack({
+  method: 'meihua',
+  at: '2026-12-10T14:03:27+08:00',
+  numbers: [6, 1, 3]
+})
+
+const record = unpack(code)
+console.log(record.numbers) // [6, 1, 3]
+```
+
+In a browser, load `<script src="./index.js"></script>` and call `PBCode.unpack(code)`. You can host the link yourself and read a `pbc` parameter with `URLSearchParams`. The development build of [PBEngine](https://github.com/PBlossom-Labs/pbengine) also accepts the result through `replay(record)`.
+
+### Supported inputs
+
+All records include `method` and `at`, a local time with seconds and an explicit UTC offset. The [test cases](test/replay.json) pair each input with its canonical code.
+
+| Method | Additional inputs |
+| --- | --- |
+| Meihua · `meihua` | Three `numbers` for the upper trigram, lower trigram and moving line |
+| Xiao Liu Ren · `xiaoliuren` | Three `numbers`, omitted for the calendar method |
+| Da Liu Ren · `liuren` | Optional `longitude`, `overrides` and `sheHai` |
+| BaZi · `bazi` | Optional `gender`. For midnight rollover use `dayBoundary: '00:00'`. Default 23:00 |
+| Zi Wei Dou Shu · `ziwei` | Required `gender`, either `male` or `female` |
+| Qimen · `qimen` | Time alone for the hourly rotating Chai Bu method |
+| Liu Yao · `liuyao` | Six `lines` from bottom to top, each an integer from 6 to 9 |
+
+Two readers may use different calendar tables or conventions. Keep the original code and report any unsupported option. Older clients may reject the new methods. For archival fidelity, save the chart, software version and calculation rules alongside the code.
+
+### Original API
+
+Run `npm install @pblossom/code` to install the published package. Version 1.0 can read the original Meihua, Xiao Liu Ren and Da Liu Ren fields.
 
 ```js
 const pbc = require('@pblossom/code')
-
-const code = pbc.encode({
-  method: 'meihua',
-  time: { y: 2026, mo: 12, d: 10, h: 14, mi: 3, s: 27 },
-  numbers: [3, 8, 5],
-})
-console.log(pbc.format(code)) // PB100-0G208-5VV2D-BC8D0-C1G62-0510Q-D68
-console.log(pbc.decode(code).cast.numbers) // [3, 8, 5]
+const result = pbc.decode('PB1000G2085VV2DBC8D0C1GC083MPMJQP')
+console.log(result.cast.numbers) // [6, 1, 3]
 ```
 
-You can also copy the [CommonJS module](index.js) and [TypeScript declarations](index.d.ts). There are no runtime dependencies.
+## Sharing and storage
 
-## Sharing and archiving
+- **Share inputs** with `pack` or strip annotations from an existing code with `identityOf`. A recipient can still read any birth time, gender or longitude in the record.
+- **Keep notes** with `encode` and `decode`. The narrower `unpack` interface omits questions, tags and feedback.
+- **Import a collection** with `readCollection`. Each [line](test/collection.pbc) yields a record or an error with a line number.
 
-- **Share or deduplicate casts.** Use `pbc.identityOf(code)` to keep only the chart inputs. Records with different annotations can share the same identity code.
-- **Back up your records.** A full code can include the question, up to three tags and feedback. Anyone can decode it, so remove private annotations before sharing.
-- **Store a collection.** Write one code per line in a [plain text file](SPEC.md#13-collections). Start comment lines with `#`.
+## Implement a reader
 
-PBC uses Crockford Base32 and a Bech32m checksum. If validation fails, check the original code. Each app applies its own calculation rules to the decoded inputs.
+Use the [PB1 specification](SPEC.md) for the methods you support. Verify the [original vectors](test/vectors.json), [extended cases](test/replay.json), [invalid codes](test/invalid.json) and [unknown annotations](test/skip.json). Stop on unknown identity fields. Run `npm test` to check the JavaScript reference implementation.
 
-## Development
-
-Run `npm test` from the repository root. For a new implementation, follow the [specification](SPEC.md) and check the [test vectors](test/) for valid codes, invalid codes and annotations to skip. Python and JavaScript share the same vectors.
-
-The reference implementation in `index.js` is synced from PBlossom. [Open an issue](https://github.com/PBlossom-Labs/pbcode/issues) to propose a method or field, or to list a compatible app.
-
-[MIT](LICENSE)
+[Issues and new methods](https://github.com/PBlossom-Labs/pbcode/issues) · [MIT](LICENSE)

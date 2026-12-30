@@ -1,63 +1,75 @@
-# pbcode for Python
+# PBCode for Python
 
-Encode and decode Meihua Yishu, Xiao Liuren and Da Liuren casts using the [PBC format](https://github.com/PBlossom-Labs/pbcode/blob/main/SPEC.md). The package stores chart inputs in a single checksummed string. The receiving app calculates the chart.
+在 Python 里读写七种排盘记录，保留原始时间和取法。只依赖标准库。<br>
+Encode and decode chart inputs offline with the Python standard library.
 
-## Quick start
+[中文指南](https://github.com/PBlossom-Labs/pbcode/blob/main/README.zh.md) · [PB1 specification](https://github.com/PBlossom-Labs/pbcode/blob/main/SPEC.md)
 
-Python 3.8 or later. No runtime dependencies. The example uses local time with the default UTC offset of +8 hours.
+## 安装 · Install
+
+Python 3.8+。在包含本文件的 `python` 目录，用虚拟环境安装这份 1.1 开发版源码。<br>
+In an active virtual environment, run the following from the directory containing this file. This installs the local development build.
 
 ```sh
-pip install pbcode
+python -m pip install .
 ```
+
+使用 uv 时运行 `uv pip install .`。<br>
+With uv, use `uv pip install .`.
+
+## 跨应用复盘 · Read a record
 
 ```python
 import pbcode
 
-code = pbcode.encode({
-    "method": "meihua",
-    "time": {"y": 2026, "mo": 12, "d": 10, "h": 14, "mi": 3, "s": 27},
-    "numbers": [3, 8, 5],
-})
-pbcode.format(code)   # 'PB100-0G208-5VV2D-BC8D0-C1G62-0510Q-D68'
-
-r = pbcode.decode("pb100-0g208-5vv2d-bc8d0-c1g62-0510q-d68")
-r["cast"]       # {'method': 'meihua', 'time': {...}, 'numbers': [3, 8, 5]}
-r["code"]       # canonical code
-r["identity"]   # identity code: the cast without question, tags or feedback
-
-try:
-    pbcode.decode("PB1000G2085VV2DBC8D0C1G620510QD69")
-except pbcode.CastCodeError as e:
-    print(e.code, e.position, e)   # checksum 32 PBC 校验不通过，……
+code = "PB1000G2085VV2DBC8D0C1GC083MPMJQP"
+record = pbcode.unpack(code)
+print(record["method"], record["numbers"])
+print(record["at"])
+assert pbcode.pack(record) == code
 ```
+
+```text
+meihua [6, 1, 3]
+2026-12-10T14:03:27+08:00
+```
+
+把字典交给自己的排盘函数。可选的 PBEngine 开发版也能用 `pbengine.replay(record)` 复算。<br>
+Pass the dictionary to your own calculator or to the optional PBEngine development build.
+
+## 生成记录 · Create a code
+
+```python
+import pbcode
+
+code = pbcode.pack({
+    "method": "bazi",
+    "at": "2026-02-10T23:30:00+08:00",
+    "dayBoundary": "00:00",
+    "gender": "female",
+})
+print(code)  # PB1000G8085Y3YXV60D0W0G42G10400M0ZM
+```
+
+这个例子明确使用零点换日。接收方只支持 23 点换日时，应保留原码并提示。码中仍含出生信息。<br>
+This record requires a midnight rollover. Readers that only support 23:00 should keep the code and flag the difference. Birth details remain readable.
 
 ## API
 
-Use `pbcode.identity_of(code)` before sharing. Full codes can include the question, tags and feedback.
+- `pack(record)` · `unpack(code)`
+- `encode(cast, identity=False)` · `decode(text)`
+- `identity_of` · `read_collection`
+- `format` · `normalize_input`
+- `to_scene` · `from_scene`
 
-Casts are plain dictionaries with the same keys as the JavaScript API (`method`, `time`, `offset`, `numbers`, `longitude`, `overrides`, `question`, `tags`, `accuracy`), so JSON maps 1:1.
+`pack` 仅接受排盘条件。保留问事、标签、反馈请用 `encode` 和 `decode`。出错时看 `CastCodeError.code`。<br>
+Use `encode` and `decode` for records with annotations. Handle errors by `CastCodeError.code`. Messages are in Chinese.
 
-| Python | JavaScript |
-| --- | --- |
-| `encode(cast, identity=False)` | `encode(cast, { identity })` |
-| `decode(text)` | `decode(text)` |
-| `identity_of(text)` | `identityOf(text)` |
-| `read_collection(text)` | `readCollection(text)` (SPEC §13) |
-| `format(code, group=5)` | `format(code, group)` |
-| `normalize_input(text)` | `normalizeInput(text)` (SPEC §8) |
-| `to_scene(cast)` / `from_scene(scene)` | `toScene` / `fromScene` (SPEC §7.3) |
-| `CastCodeError` (`.code`, `.position`, `.field`, `.limit`) | `CastCodeError` |
-
-Handle errors by `.code`. Messages are in Chinese.
-
-## Tests
-
-Run the shared [test vectors](https://github.com/PBlossom-Labs/pbcode/tree/main/test) from the `python/` directory of a repository checkout.
+从完整仓库的本目录运行测试。装有 Node.js 时还会做跨语言比对。<br>
+Run the shared tests from this directory in a full checkout. Node.js enables the randomized comparison.
 
 ```sh
 uv run --with pytest --with-editable . pytest
 ```
 
-The randomized cross-check runs only when `node` is available.
-
-MIT License.
+MIT License

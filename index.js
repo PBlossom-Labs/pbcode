@@ -2,6 +2,8 @@
 // 只记“这一卦是什么”（起卦参数），不记“怎么解”；问事、标签、反馈（原名应验）是可选附注。
 // 本文件里的字段号、方法号、标签位一经发布永不改含义，只能往后加。
 
+// 浏览器直接加载同一份文件，避免把内部变量挂到页面上。
+;(function (module) {
 const VERSION = 1
 const HRP = 'pb'
 const PREFIX = 'PB'
@@ -17,13 +19,22 @@ function lookup(o) { return Object.assign(Object.create(null), o) }
 const METHODS = {
   1: { name: 'meihua', required: [1, 3], allowed: [1, 2, 3] },
   2: { name: 'xiaoliuren', required: [1], allowed: [1, 2, 3] },
-  3: { name: 'liuren', required: [1], allowed: [1, 2, 4, 5] },
+  3: { name: 'liuren', required: [1], allowed: [1, 2, 4, 5, 9] },
+  4: { name: 'bazi', required: [1], allowed: [1, 2, 7, 10] },
+  5: { name: 'ziwei', required: [1, 7], allowed: [1, 2, 7] },
+  6: { name: 'qimen', required: [1], allowed: [1, 2] },
+  7: { name: 'liuyao', required: [1, 8], allowed: [1, 2, 8] },
 }
-const METHOD_ID = lookup({ meihua: 1, xiaoliuren: 2, liuren: 3 })
+const METHOD_ID = lookup({})
+for (const id of Object.keys(METHODS)) METHOD_ID[METHODS[id].name] = Number(id)
 
 // 字段号（§3.1、§3.2）
-const F = { METHOD: 0, TIME: 1, OFFSET: 2, NUMBERS: 3, LONGITUDE: 4, LIUREN_OVERRIDES: 5, QUESTION: 64, TAGS: 65, CUSTOM_TAG: 66, ACCURACY: 67 }
-const KNOWN_IDENTITY = [0, 1, 2, 3, 4, 5]
+const F = { METHOD: 0, TIME: 1, OFFSET: 2, NUMBERS: 3, LONGITUDE: 4, LIUREN_OVERRIDES: 5, GENDER: 7, LINES: 8, SHE_HAI: 9, DAY_BOUNDARY: 10, QUESTION: 64, TAGS: 65, CUSTOM_TAG: 66, ACCURACY: 67 }
+const KNOWN_IDENTITY = [0, 1, 2, 3, 4, 5, 7, 8, 9, 10]
+const GENDERS = ['male', 'female']
+const OVERRIDE_KEYS = ['monthGeneral', 'hourBranch', 'nobleMode']
+const validLines = lines => Array.isArray(lines) && lines.length === 6 &&
+  Array.from(lines).every(n => Number.isInteger(n) && n >= 6 && n <= 9)
 const DEFAULT_OFFSET = 480
 const MAX_OFFSET = 18 * 60
 const MAX_LONGITUDE = 18000
@@ -197,6 +208,29 @@ function castToFields(cast, identityOnly) {
     put(F.LIUREN_OVERRIDES, uvarintBytes([mg, hb, nm]))
   }
 
+  if (ov.sheHai != null) fail('overrides', 'sheHai 须在顶层填写')
+  if (cast.gender != null) {
+    if (!spec.allowed.includes(F.GENDER)) fail('field', '这种方法不用性别')
+    const gender = GENDERS.indexOf(cast.gender)
+    if (gender < 0) fail('gender', '性别须为 male 或 female')
+    put(F.GENDER, uvarintBytes([gender + 1]))
+  } else if (spec.required.includes(F.GENDER)) fail('gender', '紫微斗数需要性别')
+  if (cast.lines != null) {
+    if (!spec.allowed.includes(F.LINES)) fail('field', '这种方法不用爻值')
+    if (!validLines(cast.lines)) fail('lines', '从初爻到上爻填写六个 6 至 9 的整数')
+    put(F.LINES, uvarintBytes(cast.lines))
+  } else if (spec.required.includes(F.LINES)) fail('lines', '缺少爻值')
+  if (cast.sheHai != null) {
+    if (!spec.allowed.includes(F.SHE_HAI)) fail('field', '这种方法不用涉害取法')
+    if (cast.sheHai === 'tanyuan') put(F.SHE_HAI, [1])
+    else if (cast.sheHai !== 'pb') fail('sheHai', '未知涉害取法')
+  }
+  if (cast.dayBoundary != null) {
+    if (!spec.allowed.includes(F.DAY_BOUNDARY)) fail('field', '这种方法不用换日选项')
+    if (cast.dayBoundary === '00:00') put(F.DAY_BOUNDARY, [1])
+    else if (cast.dayBoundary !== '23:00') fail('dayBoundary', '未知换日时刻')
+  }
+
   if (!identityOnly) {
     const q = cleanText(cast.question, MAX_QUESTION, '备注')
     if (q) put(F.QUESTION, utf8Encode(q))
@@ -300,6 +334,22 @@ function fieldsToCast(fields) {
         }
         break
       }
+      case F.GENDER:
+        cast.gender = GENDERS[one(f) - 1]
+        if (!cast.gender) fail('gender', '性别无效')
+        break
+      case F.LINES:
+        cast.lines = readUvarints(f.bytes)
+        if (!validLines(cast.lines)) fail('lines', '爻值无效')
+        break
+      case F.SHE_HAI:
+        if (one(f) !== 1) fail('sheHai', '未知涉害取法')
+        cast.sheHai = 'tanyuan'
+        break
+      case F.DAY_BOUNDARY:
+        if (one(f) !== 1) fail('dayBoundary', '未知换日时刻')
+        cast.dayBoundary = '00:00'
+        break
       case F.QUESTION: cast.question = checkStoredText(f.bytes, MAX_QUESTION, '备注'); break
       case F.TAGS: {
         const mask = one(f)
@@ -513,6 +563,60 @@ function fromScene(scene) {
   return cast
 }
 
+// 复盘入口只接收会影响排盘的参数。与允许历史数据别名的 encode 分开。
+const INPUT_KEYS = { 3: 'numbers', 4: 'longitude', 5: 'overrides', 7: 'gender', 8: 'lines', 9: 'sheHai', 10: 'dayBoundary' }
+const ISO = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(Z|([+-])(\d\d):(\d\d))$/
+function plainObject(value) {
+  return value !== null && typeof value === 'object' &&
+    [null, Object.prototype].includes(Object.getPrototypeOf(value))
+}
+function pack(record) {
+  if (!plainObject(record)) fail('input', '缺少排盘参数')
+  const { method, at } = record
+  const spec = typeof method === 'string' && METHODS[METHOD_ID[method]]
+  if (!spec) fail('method', '不认识的方法')
+  const m = typeof at === 'string' && ISO.exec(at)
+  if (!m || m[1] === '0000' || m[7] === '-00:00' || +m[10] > 59) fail('time', '须填写到秒并注明时区')
+  const offset = m[7] === 'Z' ? 0 : (m[8] === '-' ? -1 : 1) * (m[9] * 60 + Number(m[10]))
+  const [y, mo, d, h, mi, s] = m.slice(1, 7).map(Number)
+  const cast = { method, time: { y, mo, d, h, mi, s }, offset }
+  const allowed = spec.allowed.map(id => INPUT_KEYS[id]).filter(Boolean)
+  for (const key of Reflect.ownKeys(record)) {
+    if (key === 'method' || key === 'at') continue
+    const value = record[key]
+    if (!allowed.includes(key) || value == null) fail('field', '复盘参数包含不适用或空的字段')
+    if (key === 'numbers' && (!Array.isArray(value) || value.length !== 3 || !Array.from(value).every(isUint))) {
+      fail('numbers', '报数须为三个非负整数')
+    }
+    if (key === 'longitude' && (!Number.isFinite(value) || Math.round(value * 100) / 100 !== value)) {
+      fail('range', '经度须为最多两位小数的数字')
+    }
+    if (key === 'overrides') {
+      if (!plainObject(value)) fail('overrides', '手动改动无效')
+      for (const k of Reflect.ownKeys(value)) {
+        const v = value[k]
+        const valid = k === 'nobleMode' ? ['day', 'night'].includes(v) : typeof v === 'string' && v.length === 1 && ZHI.includes(v)
+        if (!OVERRIDE_KEYS.includes(k) || (v !== null && !valid)) fail('overrides', '手动改动无效')
+      }
+    }
+    cast[key] = value
+  }
+  return encode(cast, { identity: true })
+}
+
+function unpack(text) {
+  if (typeof text !== 'string') fail('input', '卦码须为字符串')
+  const { cast } = decode(text)
+  const { method, time: t, offset = DEFAULT_OFFSET } = cast
+  if (t.y < 1 || t.y > 9999) fail('time', '此年份请使用 decode 读取')
+  const minutes = Math.abs(offset)
+  const zone = (offset < 0 ? '-' : '+') + pad(Math.floor(minutes / 60)) + ':' + pad(minutes % 60)
+  const date = String(t.y).padStart(4, '0') + '-' + pad(t.mo) + '-' + pad(t.d)
+  const result = { method, at: date + 'T' + pad(t.h) + ':' + pad(t.mi) + ':' + pad(t.s) + zone }
+  for (const key of Object.values(INPUT_KEYS)) if (cast[key] != null) result[key] = cast[key]
+  return result
+}
+
 // ---------- 和往昔记录互转 ----------
 const pad = (n) => String(n).padStart(2, '0')
 function parseDateTime(dateStr, timeStr) {
@@ -534,6 +638,7 @@ function fromRecord(record) {
   }
   if (record.type === 'liuren') {
     const input = record.liurenInput || {}
+    if (input.sheHai != null && input.sheHai !== 'pb') fail('unsupported', '含涉害取法的记录请使用 pack')
     return Object.assign({
       method: 'liuren',
       time: parseDateTime(input.dateStr, input.timeStr),
@@ -557,6 +662,9 @@ function toInput(cast) {
   if (cast.method === 'xiaoliuren') {
     return Object.assign(base, { method: 'xiaoliuren', dateStr: dateStrOf(t), timeStr: timeStrOf(t), nums: cast.numbers ? cast.numbers.slice() : null })
   }
+  if (cast.method !== 'liuren' || (cast.sheHai && cast.sheHai !== 'pb')) {
+    fail('unsupported', '旧排盘入口不支持此取法，请改用 unpack')
+  }
   return Object.assign(base, {
     method: 'liuren',
     dateStr: dateStrOf(t),
@@ -567,6 +675,8 @@ function toInput(cast) {
 }
 
 module.exports = {
+  pack,
+  unpack,
   CastCodeError,
   encode,
   decode,
@@ -583,3 +693,6 @@ module.exports = {
   // 测试用：直接拼字节、拼文字，造不规范的样例
   _internal: { polymod, hrpExpand, BECH32M_CONST, fieldsToBytes, bytesToFields, bytesToText, textToBytes, castToFields, utf8Encode, utf8Decode, wallSeconds, wallParts },
 }
+})(typeof module === 'object' && module && module.exports ? module : {
+  set exports(api) { globalThis.PBCode = api },
+})

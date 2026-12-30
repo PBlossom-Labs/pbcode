@@ -1,7 +1,7 @@
 {
   "name": "@pblossom/code",
-  "version": "1.0.2",
-  "description": "PBC (PBCode): a permanent, checksummed, one-line code for a divination cast — Meihua Yishu, Xiao Liuren and Da Liuren. Reference implementation of the PB1 format.",
+  "version": "1.1.0-dev.1",
+  "description": "Open PB1 record codes for seven Chinese charting methods. Encode and read chart inputs offline, with any calculation library.",
   "main": "index.js",
   "types": "index.d.ts",
   "files": [
@@ -13,10 +13,12 @@
     "test/vectors.json",
     "test/invalid.json",
     "test/skip.json",
-    "test/collection.pbc"
+    "test/collection.pbc",
+    "test/replay.json",
+    "examples/meihua.cjs"
   ],
   "scripts": {
-    "test": "node test/test.cjs"
+    "test": "node test/test.cjs && node test/replay.cjs && node test/independent.cjs"
   },
   "keywords": [
     "pbc",
